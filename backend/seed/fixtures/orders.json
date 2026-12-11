@@ -1,0 +1,10 @@
+[
+  {"order_id": "ORD-1001", "customer_external_id": "C-001", "status": "shipped", "carrier": "Aramex", "tracking": "AWB55120931", "total": 1450.0, "currency": "EGP", "eta": "2026-12-13", "address": "12 Abbas El Akkad St, Nasr City, Cairo"},
+  {"order_id": "ORD-1002", "customer_external_id": "C-002", "status": "delivered", "carrier": "Bosta", "tracking": "BST883102", "total": 320.0, "currency": "EGP", "eta": "2026-12-02", "address": "5 Fouad St, Alexandria"},
+  {"order_id": "ORD-1003", "customer_external_id": "C-003", "status": "processing", "carrier": null, "tracking": null, "total": 9800.0, "currency": "EGP", "eta": "2026-12-18", "address": "Villa 22, Sheikh Zayed, Giza"},
+  {"order_id": "ORD-1004", "customer_external_id": "C-004", "status": "delayed", "carrier": "Aramex", "tracking": "AWB55120977", "total": 610.0, "currency": "EGP", "eta": "2026-12-15", "address": "Flat 4, 9 Road 233, Maadi, Cairo"},
+  {"order_id": "ORD-1005", "customer_external_id": "C-005", "status": "shipped", "carrier": "DHL", "tracking": "DHL7731200", "total": 89.99, "currency": "USD", "eta": "2026-12-14", "address": "221 King St, Toronto, ON"},
+  {"order_id": "ORD-1006", "customer_external_id": "C-006", "status": "cancelled", "carrier": null, "tracking": null, "total": 2200.0, "currency": "EGP", "eta": null, "address": "18 El Nasr St, Mansoura"},
+  {"order_id": "ORD-1007", "customer_external_id": "C-007", "status": "delivered", "carrier": "Bosta", "tracking": "BST883199", "total": 4750.0, "currency": "EGP", "eta": "2026-12-01", "address": "3 Gamal Abdel Nasser St, Tanta"},
+  {"order_id": "ORD-1008", "customer_external_id": "C-008", "status": "shipped", "carrier": "UPS", "tracking": "1Z999AA10123456784", "total": 240.0, "currency": "USD", "eta": "2026-12-16", "address": "88 Baker Rd, Manchester"}
+]

@@ -1,0 +1,111 @@
+"""Tests run against a real Postgres (supportpilot_test) migrated with Alembic.
+
+Each test runs inside a transaction that is rolled back, so tests never see each other's data.
+"""
+
+import os
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import Connection, create_engine, text
+from sqlalchemy.orm import Session
+
+import app.db.tenancy  # noqa: F401
+from app.config import get_settings
+from app.core.security import hash_password
+from app.db.enums import Role
+from app.db.models import Tenant, User
+from app.db.session import get_db
+from app.main import app
+
+TEST_DB_URL = os.environ.get("TEST_DATABASE_URL", get_settings().test_database_url)
+PASSWORD = "correct-horse-battery"
+
+
+@pytest.fixture(scope="session")
+def engine():
+    eng = create_engine(TEST_DB_URL)
+    with eng.begin() as conn:
+        conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public;"))
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    cfg = Config(str(Path(__file__).parents[1] / "alembic.ini"))
+    cfg.set_main_option("script_location", str(Path(__file__).parents[1] / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", TEST_DB_URL)
+    command.upgrade(cfg, "head")
+    yield eng
+    eng.dispose()
+
+
+@pytest.fixture
+def connection(engine) -> Iterator[Connection]:
+    conn = engine.connect()
+    trans = conn.begin()
+    yield conn
+    trans.rollback()
+    conn.close()
+
+
+def _session(conn: Connection) -> Session:
+    return Session(bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False)
+
+
+@pytest.fixture
+def db(connection) -> Iterator[Session]:
+    """A session with no tenant set (like the seed script)."""
+    s = _session(connection)
+    yield s
+    s.close()
+
+
+@pytest.fixture
+def client(connection) -> Iterator[TestClient]:
+    def _get_db():
+        s = _session(connection)
+        try:
+            yield s
+        finally:
+            s.close()
+
+    app.dependency_overrides[get_db] = _get_db
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def make_tenant(db: Session, slug: str) -> tuple[Tenant, dict[Role, User]]:
+    tenant = Tenant(name=slug.title(), slug=slug, settings={})
+    db.add(tenant)
+    db.flush()
+    users = {}
+    for role in Role:
+        u = User(
+            tenant_id=tenant.id,
+            email=f"{role.value}@{slug}.test",
+            full_name=f"{role.value} {slug}",
+            password_hash=hash_password(PASSWORD),
+            role=role,
+        )
+        db.add(u)
+        users[role] = u
+    db.commit()
+    return tenant, users
+
+
+@pytest.fixture
+def two_tenants(db):
+    return make_tenant(db, "acme"), make_tenant(db, "globex")
+
+
+def login(client: TestClient, tenant: str, email: str, password: str = PASSWORD):
+    return client.post(
+        "/api/v1/auth/login", json={"tenant": tenant, "email": email, "password": password}
+    )
+
+
+def auth_headers(client: TestClient, tenant: str, email: str) -> dict[str, str]:
+    r = login(client, tenant, email)
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
