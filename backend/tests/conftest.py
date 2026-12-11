@@ -173,8 +173,10 @@ def draft(**overrides) -> dict:
 @pytest.fixture(autouse=True)
 def fake_llm(monkeypatch) -> FakeLLM:
     llm = FakeLLM(handlers={"classify": lambda user: classification(),
-                            "draft": lambda user: draft()})
+                            "draft": lambda user: draft(),
+                            "actions": lambda user: {"calls": [], "reason": "none needed"}})
     monkeypatch.setattr("app.pipeline.classify.get_llm", lambda: llm)
+    monkeypatch.setattr("app.pipeline.actions.get_llm", lambda: llm)
     monkeypatch.setattr("app.pipeline.draft.get_llm", lambda: llm)
     return llm
 
@@ -207,3 +209,16 @@ def kb_indexed_inline(monkeypatch, connection):
         s.close()
 
     monkeypatch.setattr("app.workers.enqueue.enqueue_kb_index", run_now)
+
+
+# --- phase 6: fresh mock store systems for every test --------------------------------
+
+from app.tools.adapters import Adapters  # noqa: E402
+from app.tools.adapters.mock import MockAccountSystem, MockOrderSystem  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def adapters(monkeypatch) -> Adapters:
+    a = Adapters(orders=MockOrderSystem(), accounts=MockAccountSystem())
+    monkeypatch.setattr("app.tools.executor.get_adapters", lambda: a)
+    return a

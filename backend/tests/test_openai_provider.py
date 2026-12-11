@@ -69,3 +69,14 @@ def test_factory_requires_a_key(monkeypatch):
     with pytest.raises(LLMNotConfigured):
         factory.get_llm()
     factory.get_llm.cache_clear()
+
+
+def test_draft_and_actions_schemas_are_accepted_by_openai_strict_mode():
+    from app.pipeline.actions import ActionsOutput
+    from app.pipeline.draft import DraftOutput
+
+    for schema in (DraftOutput, ActionsOutput):
+        assert type_to_response_format_param(schema)["json_schema"]["strict"] is True
+    # The union of calls becomes anyOf (strict mode rejects oneOf).
+    s = type_to_response_format_param(ActionsOutput)["json_schema"]["schema"]
+    assert "anyOf" in s["properties"]["calls"]["items"]

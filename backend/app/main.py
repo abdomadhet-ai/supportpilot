@@ -4,7 +4,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api import auth, channels, ingest, kb, tickets, users
+from app.api import actions, auth, channels, ingest, kb, tickets, users
+from app.api import settings as settings_api
 from app.config import get_settings
 from app.db.session import get_db
 
@@ -26,6 +27,8 @@ app.include_router(channels.router, prefix=API_PREFIX)
 app.include_router(ingest.router, prefix=API_PREFIX)
 app.include_router(kb.router, prefix=API_PREFIX)
 app.include_router(tickets.router, prefix=API_PREFIX)
+app.include_router(actions.router, prefix=API_PREFIX)
+app.include_router(settings_api.router, prefix=API_PREFIX)
 
 MAX_REQUEST_BYTES = 512 * 1024
 # KB uploads may be larger; the parser enforces its own 10 MB limit.

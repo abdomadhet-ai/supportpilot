@@ -47,7 +47,9 @@ class RouteStep:
         reasons = blockers(ctx)
 
         # No usable knowledge-base source: a person must answer (one of the escalation rules).
-        if ctx.data.get("no_sources") and not ctx.data.get("escalated"):
+        grounded_elsewhere = ctx.data.get("tool_results") or ctx.data.get("pending_actions")
+        if ctx.data.get("no_sources") and not grounded_elsewhere \
+                and not ctx.data.get("escalated"):
             exists = db.scalar(select(Escalation.id).where(
                 Escalation.ticket_id == ticket.id, Escalation.resolved_at.is_(None)))
             if not exists:
@@ -67,7 +69,7 @@ class RouteStep:
                                                                     *reasons]})
 
         if reasons:
-            if ticket.status == TicketStatus.new:
+            if ticket.status in (TicketStatus.new,) and not ctx.data.get("pending_actions"):
                 ticket.status = TicketStatus.open
             return StepResult("human_review", details={"blockers": reasons})
 

@@ -153,3 +153,35 @@ never auto-send. Every decision lists its blockers in the audit log.
 Replies are stored as outbound messages and audited, and a per-channel `ChannelSender` is
 called; today every channel uses `LogSender`, which does not reach the customer. Real
 senders (SMTP/SendGrid, chat push, WhatsApp) plug in at `app/channels/outbound.py`.
+
+## D27. The model proposes, the policy engine decides (phase 6)
+The actions step asks the model for tool calls as a strict structured output (a union of one
+typed model per tool). Each call goes to `app/tools/policy.py`, which validates the arguments
+and checks, in order: unknown tool / bad args → forbidden; the customer id and the order must
+belong to this ticket's customer → otherwise forbidden (this is what defeats "refund someone
+else's order" injections); amount above the order total or `forbidden_above` → forbidden;
+then the tenant mode (auto/approval/forbidden) made stricter by `max_auto_amount`,
+`requires_identity_check`, `requires_customer_confirmation`, and "ticket is escalated"
+(state-changing tools need approval). `app/tools/executor.py` is the only caller of adapters.
+
+## D28. Approval re-checks the policy (phase 6)
+Approving runs the policy again (limits may have changed), enforces `approver_roles`
+(refunds: supervisor/admin in the demo), then executes. An agent running a tool from the
+dashboard counts as its own approver only when their role may approve.
+
+## D29. Actions run before drafting (phase 6)
+Lookups (order status, account) run first so the reply can state live facts, cited as `T1`…;
+pending approvals are passed to the draft as `<pending_action>` so the reply says "the team
+is reviewing" instead of promising. Re-analysis reuses an existing pending/executed
+state-changing action instead of filing it twice. Safety/violence tickets get no automation.
+
+## D30. Identity verification is by channel (phase 6)
+Email from the address on file counts as verified; web chat and API identities are claims.
+`reset_password_link` (requires_identity_check) therefore runs automatically only by email;
+from chat it waits for an agent. The link always goes to the email on file, never to an
+address taken from the message.
+
+## D31. Mock adapters (phase 6)
+`MockOrderSystem` / `MockAccountSystem` serve `seed/fixtures/orders.json` in memory; state
+changes (refunds, address changes) live in one process only. Real systems implement the
+protocols in `app/tools/adapters/base.py`.

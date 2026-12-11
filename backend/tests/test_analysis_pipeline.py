@@ -66,7 +66,8 @@ def test_normal_message_is_classified_routed_and_given_an_sla(db, acme, fake_llm
     steps = db.scalars(select(AuditLog.event).where(AuditLog.event.like("pipeline.%"))
                        .order_by(AuditLog.created_at)).all()
     assert steps == ["pipeline.intake", "pipeline.pii", "pipeline.classify",
-                     "pipeline.sensitivity", "pipeline.priority", "pipeline.retrieve",
+                     "pipeline.sensitivity", "pipeline.priority", "pipeline.actions",
+                     "pipeline.retrieve",
                      "pipeline.draft", "pipeline.route"]
 
 

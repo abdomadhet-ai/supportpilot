@@ -4,7 +4,7 @@ AI customer-support platform: receives customer messages (email, web chat, API),
 prioritises them, answers from the knowledge base with citations, proposes controlled actions,
 and hands sensitive cases to people. Arabic (including Egyptian dialect) and English.
 
-> Status: **phase 5 of 8 (reply drafting + auto-send)**. See [docs/decisions.md](docs/decisions.md).
+> Status: **phase 6 of 8 (actions + policy engine)**. See [docs/decisions.md](docs/decisions.md).
 
 ## Run it
 
@@ -77,6 +77,13 @@ classification with reasons, draft with sources, escalations, actions, customer)
 Replies are recorded and audited but **not delivered** yet: every channel uses a log-only
 sender (`app/channels/outbound.py`).
 
+## Actions
+
+`GET /api/v1/tools`, `GET /api/v1/actions?status=pending_approval`,
+`POST /api/v1/actions/{id}/approve|reject`, `POST /api/v1/tickets/{id}/actions`
+(an agent runs a tool; the policy still decides). Settings: `GET|PUT /api/v1/settings`,
+`/settings/action-policies[/{tool}]`, `/settings/sla`.
+
 ## Common commands
 
 | Command | What it does |
@@ -115,7 +122,7 @@ Pipeline steps, each its own module in `backend/app/pipeline/`:
 | 5 | priority, team, SLA | `priority.py` | ✅ |
 | 6 | knowledge-base retrieval (hybrid search, gaps) | `retrieve.py`, `app/kb/` | ✅ |
 | 7 | draft reply with sources and confidence | `draft.py` | ✅ |
-| 8 | propose actions → policy engine | phase 6 | |
+| 8 | propose actions → policy engine (runs before 6) | `actions.py`, `app/tools/` | ✅ |
 | 9 | route: auto-send or human review | `route.py` | ✅ |
 
 The LLM is behind `app/llm/base.py:LLMProvider` (OpenAI implementation in
@@ -167,4 +174,17 @@ the caller's tenant and SQLAlchemy adds the tenant filter to every ORM query aut
    `POST /api/v1/channels` then works, and the rest of the pipeline needs no change.
    (Provider webhook verification handshakes, if any, get their own small route.)
 
-Guides for adding an action/tool and an adapter are added in phase 6.
+### Add an action (tool)
+1. In `backend/app/tools/registry.py`, add a Pydantic args model and a `Tool(...)` entry:
+   name, description, args, `run(ctx, args)` (call an adapter, return a small dict),
+   `default_mode`, `read_only`, and `order_arg` / `customer_arg` / `amount_arg` so the policy
+   engine can run its ownership and amount checks.
+2. Add a matching `Literal["your_tool"]` model to the union in `app/pipeline/actions.py` and one
+   line to `ACTIONS_SYSTEM` in `app/llm/prompts.py`.
+3. Optionally add a default row in `seed/data.py` (`ACTION_POLICIES`); admins can change it at
+   `PUT /api/v1/settings/action-policies/{tool}`.
+
+### Add an adapter (connect a real system)
+Implement `OrderSystem` / `AccountSystem` from `app/tools/adapters/base.py` (raise
+`NotFound` / `AdapterError` on failures) and return it from `get_adapters()` in
+`app/tools/adapters/__init__.py`. Tools and policies do not change.

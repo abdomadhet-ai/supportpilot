@@ -19,6 +19,7 @@ from app.core.tenant_settings import load as load_settings
 from app.db.enums import InboundStatus, MessageDirection
 from app.db.models import InboundEvent, Message, Tenant
 from app.db.tenancy import set_tenant
+from app.pipeline.actions import ActionsStep
 from app.pipeline.classify import ClassifyStep
 from app.pipeline.context import PipelineContext, Step
 from app.pipeline.draft import DraftStep
@@ -33,7 +34,7 @@ log = logging.getLogger(__name__)
 
 # Steps after intake also run on their own to re-analyse a ticket (see analyse_message).
 ANALYSIS_STEPS: list[Step] = [PIIStep(), ClassifyStep(), SensitivityStep(), PriorityStep(),
-                              RetrieveStep(), DraftStep(), RouteStep()]
+                              ActionsStep(), RetrieveStep(), DraftStep(), RouteStep()]
 DEFAULT_STEPS: list[Step] = [IntakeStep(), *ANALYSIS_STEPS]
 
 PROCESSABLE = (InboundStatus.received, InboundStatus.failed)
