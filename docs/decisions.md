@@ -47,3 +47,33 @@ Failed logins return the same 401 and still run bcrypt, so they do not reveal wh
 ## D8. Relaxed email validation (phase 1)
 `EmailStr` rejects reserved domains such as `.test` used in demo data, so emails are checked
 with a simple pattern instead. Real verification happens when an email is actually sent.
+
+## D9. Ingest stores the raw event first, then enqueues (phase 2)
+`POST /api/v1/ingest/{channel_id}` only authenticates, validates, de-duplicates and writes an
+`inbound_events` row, then enqueues its id. All processing is in the Celery worker. If Redis is
+down, the row stays `received` and the `pipeline.requeue_stale` beat task re-enqueues it every
+minute, so no message is lost. The API answers 202 in milliseconds regardless of LLM latency.
+
+## D10. Per-channel ingest keys (phase 2)
+Each channel has its own random key (`X-Ingest-Key`); only its SHA-256 is stored. The key is shown
+once at creation or rotation. Unknown channel and wrong key return the same 401.
+
+## D11. De-duplication in two places (phase 2)
+At ingest: the provider message id, or (when there is none) sender + thread + text within a
+10-minute window. In the worker: the message's `dedup_hash` is unique per tenant, so a message
+that reaches the worker twice is stored once and the event is marked `duplicate`.
+
+## D12. Threading order (phase 2)
+A message joins an existing, not-closed ticket by, in order: (1) a message id it replies to
+(email In-Reply-To / References), (2) the same conversation id on the same channel (email thread
+root, chat session), (3) for email replies only, the same customer + same subject within 7 days.
+A reply to a `resolved` ticket reopens it; a `closed` ticket is never reopened (new ticket).
+
+## D13. Per-sender lock in the worker (phase 2)
+Intake takes a Postgres transaction-level advisory lock on tenant + sender, so two messages from
+one sender handled by two workers at once cannot create two customers or two tickets
+(covered by `tests/test_intake_concurrency.py`).
+
+## D14. Rate limiting fails open (phase 2)
+Fixed-window limits in Redis: 120/min per channel (configurable) and 600/min per IP. If Redis
+is unreachable requests are allowed and a warning is logged: ingestion staying up matters more.

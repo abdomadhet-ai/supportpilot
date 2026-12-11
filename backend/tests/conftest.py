@@ -109,3 +109,36 @@ def auth_headers(client: TestClient, tenant: str, email: str) -> dict[str, str]:
     r = login(client, tenant, email)
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+# --- phase 2 helpers ---------------------------------------------------------------
+
+from app.core import ingest_keys  # noqa: E402
+from app.core.ratelimit import MemoryRateLimiter, get_rate_limiter  # noqa: E402
+from app.db.enums import ChannelType  # noqa: E402
+from app.db.models import Channel  # noqa: E402
+
+
+@pytest.fixture
+def limiter() -> Iterator[MemoryRateLimiter]:
+    lim = MemoryRateLimiter()
+    app.dependency_overrides[get_rate_limiter] = lambda: lim
+    yield lim
+    app.dependency_overrides.pop(get_rate_limiter, None)
+
+
+@pytest.fixture
+def enqueued(monkeypatch) -> list:
+    """Captures event ids the ingest API would send to Celery."""
+    sent: list = []
+    monkeypatch.setattr("app.workers.enqueue.enqueue_inbound", lambda eid: sent.append(eid))
+    return sent
+
+
+def make_channel(db: Session, tenant: Tenant, type_: ChannelType, **config) -> tuple[Channel, str]:
+    ch = Channel(tenant_id=tenant.id, type=type_, name=f"{type_.value} channel", config=config)
+    key = ingest_keys.new_key()
+    ingest_keys.set_key(ch, key)
+    db.add(ch)
+    db.commit()
+    return ch, key

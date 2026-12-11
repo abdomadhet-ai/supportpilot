@@ -30,6 +30,7 @@ from app.db.enums import (
     Category,
     ChannelType,
     CustomerTier,
+    InboundStatus,
     KBDocStatus,
     KBSourceType,
     MessageDirection,
@@ -320,3 +321,30 @@ class SLAPolicy(IdMixin, TimestampMixin, TenantScopedMixin, Base):
     priority: Mapped[Priority] = mapped_column(str_enum(Priority))
     first_response_minutes: Mapped[int] = mapped_column(Integer)
     resolution_minutes: Mapped[int] = mapped_column(Integer)
+
+
+class InboundEvent(IdMixin, TimestampMixin, TenantScopedMixin, Base):
+    """A message as received from a channel, stored before any processing.
+
+    The ingest API writes this row and enqueues it; the worker turns it into a ticket message.
+    Keeping it means nothing is lost if the queue is down (a sweeper re-enqueues stale rows).
+    """
+
+    __tablename__ = "inbound_events"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "dedup_key"),
+        Index("ix_inbound_events_status_created", "status", "created_at"),
+    )
+
+    channel_id: Mapped[uuid.UUID] = _fk("channels", ondelete=None)
+    dedup_key: Mapped[str] = mapped_column(String(64))
+    # The normalized InboundMessage (app.channels.base) as JSON.
+    payload: Mapped[JSONDict] = mapped_column(JSONB)
+    status: Mapped[InboundStatus] = mapped_column(
+        str_enum(InboundStatus), default=InboundStatus.received
+    )
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(Text)
+    ticket_id: Mapped[uuid.UUID | None] = _fk("tickets", nullable=True, ondelete="SET NULL")
+    message_id: Mapped[uuid.UUID | None] = _fk("messages", nullable=True, ondelete="SET NULL")
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

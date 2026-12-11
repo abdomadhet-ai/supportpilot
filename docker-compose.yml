@@ -55,7 +55,7 @@ services:
 
   worker:
     <<: *backend
-    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=4
+    command: celery -A app.workers.celery_app worker --beat --loglevel=info --concurrency=4
     depends_on:
       api:
         condition: service_started

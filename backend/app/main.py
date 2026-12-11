@@ -1,9 +1,10 @@
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api import auth, users
+from app.api import auth, channels, ingest, users
 from app.config import get_settings
 from app.db.session import get_db
 
@@ -21,6 +22,19 @@ app.add_middleware(
 API_PREFIX = "/api/v1"
 app.include_router(auth.router, prefix=API_PREFIX)
 app.include_router(users.router, prefix=API_PREFIX)
+app.include_router(channels.router, prefix=API_PREFIX)
+app.include_router(ingest.router, prefix=API_PREFIX)
+
+MAX_REQUEST_BYTES = 512 * 1024
+
+
+@app.middleware("http")
+async def limit_request_size(request: Request, call_next):
+    # Rejects oversized bodies early. Uvicorn behind a proxy should also cap body size.
+    length = request.headers.get("content-length")
+    if length and length.isdigit() and int(length) > MAX_REQUEST_BYTES:
+        return JSONResponse({"detail": "Request body too large"}, status_code=413)
+    return await call_next(request)
 
 
 @app.get("/healthz", tags=["health"])

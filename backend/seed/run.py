@@ -13,6 +13,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.core import ingest_keys
 from app.core.security import hash_password
 from app.core.tenant_settings import TenantSettings
 from app.db.enums import (
@@ -131,12 +132,24 @@ def seed(db: Session) -> Tenant:
     return tenant
 
 
+def ensure_ingest_keys(db: Session, tenant: Tenant) -> None:
+    """Give demo channels the development ingest key from SEED_INGEST_KEY if they have none."""
+    set_tenant(db, tenant.id)
+    key = get_settings().seed_ingest_key.get_secret_value()
+    for channel in db.scalars(select(Channel).order_by(Channel.name)):
+        if not channel.config.get(ingest_keys.CONFIG_FIELD):
+            ingest_keys.set_key(channel, key)
+        print(f"  channel {channel.type.value:8} POST /api/v1/ingest/{channel.id}")
+    db.commit()
+
+
 def main() -> None:
     reset = "--reset" in sys.argv
     with SessionLocal() as db:
         existing = db.scalar(select(Tenant).where(Tenant.slug == data.TENANT["slug"]))
         if existing and not reset:
-            print("Demo tenant already exists; nothing to do (use --reset to recreate).")
+            print("Demo tenant already exists (use --reset to recreate). Ingest endpoints:")
+            ensure_ingest_keys(db, existing)
             return
         if existing:
             db.execute(delete(Tenant).where(Tenant.id == existing.id))
@@ -144,7 +157,9 @@ def main() -> None:
         tenant = seed(db)
         db.commit()
         print(f"Seeded tenant '{tenant.slug}' ({tenant.id}). "
-              f"Log in as admin@demo.test with SEED_PASSWORD.")
+              f"Log in as admin@demo.test with SEED_PASSWORD. Ingest endpoints "
+              f"(header X-Ingest-Key = SEED_INGEST_KEY):")
+        ensure_ingest_keys(db, tenant)
 
 
 if __name__ == "__main__":

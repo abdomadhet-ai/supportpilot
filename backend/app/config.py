@@ -32,6 +32,7 @@ class Settings(BaseSettings):
 
     max_message_chars: int = 20_000
     seed_password: SecretStr = SecretStr("Demo-Pass-2026")
+    seed_ingest_key: SecretStr = SecretStr("spk_dev_demo_ingest_key")
 
     @model_validator(mode="after")
     def _refuse_default_secret_in_production(self) -> "Settings":

@@ -101,3 +101,10 @@ class KBDocStatus(StrEnum):
     pending = "pending"
     indexed = "indexed"
     failed = "failed"
+
+
+class InboundStatus(StrEnum):
+    received = "received"
+    processed = "processed"
+    duplicate = "duplicate"
+    failed = "failed"

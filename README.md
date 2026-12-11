@@ -4,7 +4,7 @@ AI customer-support platform: receives customer messages (email, web chat, API),
 prioritises them, answers from the knowledge base with citations, proposes controlled actions,
 and hands sensitive cases to people. Arabic (including Egyptian dialect) and English.
 
-> Status: **phase 1 of 8 (foundation)**. See [docs/decisions.md](docs/decisions.md).
+> Status: **phase 2 of 8 (ingest + queue + threading)**. See [docs/decisions.md](docs/decisions.md).
 
 ## Run it
 
@@ -28,6 +28,28 @@ Demo logins: `admin@demo.test`, `supervisor@demo.test`, `agent.billing@demo.test
 curl -X POST localhost:8000/api/v1/auth/login -H 'content-type: application/json' \
   -d '{"tenant":"demo","email":"admin@demo.test","password":"<SEED_PASSWORD>"}'
 ```
+
+## Send a message in
+
+The seed gives the demo channels the key in `SEED_INGEST_KEY`; the API log prints each
+channel's URL on start (`docker compose logs api | grep ingest`).
+
+```bash
+curl -X POST localhost:8000/api/v1/ingest/<channel_id> \
+  -H 'X-Ingest-Key: spk_dev_demo_ingest_key' -H 'content-type: application/json' \
+  -d '{"session_id":"s1","visitor":{"email":"ahmed@example.com"},"text":"فين الأوردر بتاعي؟"}'
+```
+
+Payload per channel type:
+
+| Channel | Payload |
+|---|---|
+| `email` | `message_id`, `from_email`, `from_name?`, `subject?`, `text` or `html`, `in_reply_to?`, `references?`, `attachments?` |
+| `webchat` | `session_id`, `visitor{id?, email?, phone?, name?}`, `text`, `message_id?`, `page_url?` |
+| `api` | `customer{external_id?, email?, phone?, name?}`, `text`, `thread_id?`, `message_id?`, `subject?`, `attachments?`, `metadata?` |
+
+The response is `202 {"event_id", "duplicate"}`; the worker then creates or updates the ticket.
+New channels and keys: `POST /api/v1/channels` (admin), `POST /api/v1/channels/{id}/rotate-key`.
 
 ## Common commands
 
@@ -95,4 +117,14 @@ the caller's tenant and SQLAlchemy adds the tenant filter to every ORM query aut
 
 ## Extending
 
-Guides for adding a channel, an action/tool and an adapter are added with phases 2 and 6.
+### Add a channel (e.g. WhatsApp)
+1. Create `backend/app/channels/whatsapp.py` with a class that has
+   `channel_type = ChannelType.whatsapp` and `parse(raw) -> InboundMessage`
+   (validate the provider JSON with a Pydantic model; set `thread_key` to the conversation id
+   and `customer.phone` to the sender).
+2. Register it in `ADAPTERS` in `backend/app/channels/registry.py`.
+3. Add tests next to `tests/test_channels.py`. Creating the channel through
+   `POST /api/v1/channels` then works, and the rest of the pipeline needs no change.
+   (Provider webhook verification handshakes, if any, get their own small route.)
+
+Guides for adding an action/tool and an adapter are added in phase 6.
