@@ -49,3 +49,25 @@ class TenantOut(BaseModel):
     name: str
     slug: str
     settings: dict
+
+
+Slug = Annotated[str, Field(min_length=3, max_length=32,
+                            pattern=r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",
+                            description="Workspace id used to sign in, e.g. 'my-store'")]
+
+
+class SignupRequest(BaseModel):
+    company_name: str = Field(min_length=2, max_length=200)
+    workspace: Slug
+    full_name: str = Field(min_length=1, max_length=200)
+    email: Email
+    password: str = Field(min_length=10, max_length=200)
+    preferred_locale: str = Field(default="ar", pattern="^(ar|en)$")
+
+
+class UserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=1, max_length=200)
+    role: Role | None = None
+    team: str | None = Field(default=None, max_length=64)
+    is_active: bool | None = None
+    password: str | None = Field(default=None, min_length=10, max_length=200)

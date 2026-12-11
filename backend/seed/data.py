@@ -1,5 +1,7 @@
 """Demo data for the 'demo' tenant. All of it is fictional."""
 
+from app.core import tenant_defaults
+
 TENANT = {"name": "Demo Store", "slug": "demo"}
 
 USERS = [
@@ -34,32 +36,9 @@ CUSTOMERS = [
      "phone": "+447700900123", "tier": "standard", "language": "en"},
 ]
 
-CHANNELS = [
-    {"type": "email", "name": "Support email"},
-    {"type": "webchat", "name": "Website chat"},
-    {"type": "api", "name": "Public API / webhook"},
-]
-
-# (tier, priority) -> (first response minutes, resolution minutes)
-SLA = {
-    "standard": {
-        "low": (1440, 4320), "medium": (480, 2880), "high": (120, 1440), "urgent": (60, 480)
-    },
-    "premium": {"low": (720, 2880), "medium": (240, 1440), "high": (60, 720), "urgent": (30, 240)},
-    "vip": {"low": (240, 1440), "medium": (120, 720), "high": (30, 360), "urgent": (15, 120)},
-}
-
-ACTION_POLICIES = [
-    {"tool": "lookup_order_status", "mode": "auto", "limits": {}},
-    {"tool": "lookup_customer_account", "mode": "auto", "limits": {}},
-    {"tool": "resend_invoice", "mode": "auto", "limits": {}},
-    {"tool": "reset_password_link", "mode": "auto", "limits": {"requires_identity_check": True}},
-    {"tool": "update_shipping_address", "mode": "approval", "limits": {}},
-    {"tool": "issue_refund", "mode": "approval",
-     "limits": {"forbidden_above": 5000, "approver_roles": ["supervisor", "admin"]}},
-    {"tool": "cancel_subscription", "mode": "approval", "limits": {}},
-    {"tool": "close_ticket", "mode": "auto", "limits": {"requires_customer_confirmation": True}},
-]
+# Channels, SLA grid and action policies: the same defaults as every new workspace.
+CHANNELS, SLA, ACTION_POLICIES = (tenant_defaults.CHANNELS, tenant_defaults.SLA,
+                                  tenant_defaults.ACTION_POLICIES)
 
 # Tickets: customer, channel, subject, thread_key, messages (inbound unless noted).
 # Left unclassified (status "new") so the pipeline from phases 2-5 processes them.

@@ -220,3 +220,13 @@ only make slower and cost money for 1000 tickets. Model quality is measured by `
 Per-IP and per-account limits on sign-in (fail open if Redis is down, as D14), failed sign-ins
 audited without secrets, chunked request bodies refused because their size cannot be checked
 up front, and security headers on both the API and the dashboard.
+
+## D38. Self-service workspaces and team management
+Anyone who can reach the app can create a workspace (`POST /auth/signup`): the workspace,
+its first admin, and the same defaults as the demo (`app/core/tenant_defaults.py`: channels,
+SLA grid, action policies), then signs in at once. Limited to 5 per IP per hour, reserved names
+refused, and `ALLOW_SIGNUP=false` turns it off for a private install. No email verification yet
+(there is no outbound email). New channels get no ingest key: the admin creates it in Settings,
+and it is shown once. Admins manage members (`PATCH /users/{id}`: role, team, active, new
+password); an admin cannot remove their own admin access and a workspace always keeps one
+active admin.

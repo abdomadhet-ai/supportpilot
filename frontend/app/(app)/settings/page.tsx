@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { ChannelsSettings } from "@/components/ChannelsSettings";
+import { TeamSettings } from "@/components/TeamSettings";
 import { Badge, Button, Card, cx, ErrorNote, Field, fieldBase, inputCls, Loading } from "@/components/ui";
 import { put } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -13,23 +15,36 @@ const CATEGORIES = ["billing", "technical", "shipping", "account_access", "refun
 const TIERS = ["standard", "premium", "vip"];
 const PRIORITIES = ["urgent", "high", "medium", "low"];
 
+const TABS = ["general", "team", "channels", "policies", "sla"] as const;
+type Tab = (typeof TABS)[number];
+
 export default function SettingsPage() {
   const { t } = useI18n();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const [tab, setTab] = useState<"general" | "policies" | "sla">("general");
+  const [tab, setTabState] = useState<Tab>("general");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("tab");
+    if (q && (TABS as readonly string[]).includes(q)) setTabState(q as Tab);
+  }, []);
+  const setTab = (k: Tab) => {
+    setTabState(k);
+    window.history.replaceState(null, "", `?tab=${k}`);
+  };
   return (
     <div className="space-y-4 p-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">{t.settings}</h1>
-        <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
-          {([["general", t.general], ["policies", t.actionPolicies], ["sla", t.slaPolicies]] as const).map(([k, l]) => (
+        <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 text-sm">
+          {([["general", t.general], ["team", t.team_], ["channels", t.channels], ["policies", t.actionPolicies], ["sla", t.slaPolicies]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={cx("rounded-md px-3 py-1", tab === k ? "bg-white font-medium shadow-sm" : "text-slate-600")}>{l}</button>
           ))}
         </div>
       </div>
       {!isAdmin && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{t.adminOnly}</p>}
       {tab === "general" && <General readOnly={!isAdmin} />}
+      {tab === "team" && <TeamSettings readOnly={!isAdmin} />}
+      {tab === "channels" && <ChannelsSettings readOnly={!isAdmin} />}
       {tab === "policies" && <Policies readOnly={!isAdmin} />}
       {tab === "sla" && <Sla readOnly={!isAdmin} />}
     </div>

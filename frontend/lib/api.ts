@@ -1,4 +1,4 @@
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const TOKEN_KEY = "sp_token";
 
 export class ApiError extends Error {
@@ -29,7 +29,7 @@ export async function api<T>(
   path: string,
   init: RequestInit & { query?: Record<string, string | string[] | undefined> } = {},
 ): Promise<T> {
-  const url = new URL(`/api/v1${path}`, BASE);
+  const url = new URL(`/api/v1${path}`, API_BASE);
   for (const [k, v] of Object.entries(init.query ?? {})) {
     if (v === undefined || v === "") continue;
     (Array.isArray(v) ? v : [v]).forEach((x) => url.searchParams.append(k, x));

@@ -13,26 +13,21 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.core import ingest_keys
+from app.core import ingest_keys, tenant_defaults
 from app.core.security import hash_password
 from app.core.tenant_settings import TenantSettings
 from app.db.enums import (
     ActorType,
-    ChannelType,
     CustomerTier,
     KBSourceType,
     MessageDirection,
-    PolicyMode,
-    Priority,
     Role,
 )
 from app.db.models import (
-    ActionPolicy,
     Channel,
     Customer,
     KBDocument,
     Message,
-    SLAPolicy,
     Tenant,
     Ticket,
     User,
@@ -80,19 +75,7 @@ def seed(db: Session) -> Tenant:
         db.add(cust)
         customers[c["external_id"]] = cust
 
-    channels = {}
-    for ch in data.CHANNELS:
-        channel = Channel(type=ChannelType(ch["type"]), name=ch["name"])
-        db.add(channel)
-        channels[ch["type"]] = channel
-
-    for tier, by_priority in data.SLA.items():
-        for priority, (first, resolution) in by_priority.items():
-            db.add(SLAPolicy(customer_tier=CustomerTier(tier), priority=Priority(priority),
-                             first_response_minutes=first, resolution_minutes=resolution))
-
-    for p in data.ACTION_POLICIES:
-        db.add(ActionPolicy(tool=p["tool"], mode=PolicyMode(p["mode"]), limits=p["limits"]))
+    channels = tenant_defaults.provision(db)
 
     for path in sorted(KB_DIR.glob("*.md")):
         meta, body = _parse_front_matter(path.read_text(encoding="utf-8"))

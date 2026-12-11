@@ -2,15 +2,17 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core import audit
+from app.config import get_settings
+from app.core import audit, tenant_defaults
 from app.core.deps import any_staff
 from app.core.ratelimit import RateLimiter, get_rate_limiter
 from app.core.security import create_access_token, hash_password, verify_password
-from app.db.enums import ActorType
+from app.core.tenant_settings import TenantSettings
+from app.db.enums import ActorType, Role
 from app.db.models import Tenant, User
 from app.db.session import get_db
 from app.db.tenancy import set_tenant
-from app.schemas.auth import LoginRequest, TokenResponse, UserOut
+from app.schemas.auth import LoginRequest, SignupRequest, TokenResponse, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -53,6 +55,41 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db),
     )
     db.commit()
     return TokenResponse(access_token=create_access_token(user.id, user.tenant_id, user.role))
+
+
+SIGNUP_IP_LIMIT = (5, 60 * 60)  # workspaces per IP per hour
+RESERVED_WORKSPACES = {"demo", "loadtest", "admin", "api", "www", "app"}
+
+
+@router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def signup(body: SignupRequest, request: Request, db: Session = Depends(get_db),
+           limiter: RateLimiter = Depends(get_rate_limiter)) -> TokenResponse:
+    """Create a workspace with its first admin, and sign that admin in."""
+    if not get_settings().allow_signup:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Sign-up is turned off")
+    ip = request.client.host if request.client else "unknown"
+    if not limiter.allow(f"signup-ip:{ip}", *SIGNUP_IP_LIMIT):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many sign-ups. Try later.")
+    slug = body.workspace.lower()
+    if slug in RESERVED_WORKSPACES or db.scalar(select(Tenant.id).where(Tenant.slug == slug)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This workspace name is taken")
+
+    tenant = Tenant(name=body.company_name.strip(), slug=slug,
+                    settings=TenantSettings().model_dump(mode="json"))
+    db.add(tenant)
+    db.flush()
+    set_tenant(db, tenant.id)
+    admin = User(email=body.email.lower(), full_name=body.full_name.strip(),
+                 password_hash=hash_password(body.password), role=Role.admin,
+                 preferred_locale=body.preferred_locale)
+    db.add(admin)
+    db.flush()
+    tenant_defaults.provision(db)
+    audit.record(db, event="tenant.created", entity_type="tenant", entity_id=tenant.id,
+                 actor_type=ActorType.user, actor_user_id=admin.id,
+                 payload={"slug": slug, "ip": ip})
+    db.commit()
+    return TokenResponse(access_token=create_access_token(admin.id, tenant.id, admin.role))
 
 
 @router.get("/me", response_model=UserOut)

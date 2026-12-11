@@ -9,7 +9,17 @@ type Ctx = {
   user: User | null;
   ready: boolean;
   login: (tenant: string, email: string, password: string) => Promise<void>;
+  signup: (data: SignupData) => Promise<void>;
   logout: () => void;
+};
+
+export type SignupData = {
+  company_name: string;
+  workspace: string;
+  full_name: string;
+  email: string;
+  password: string;
+  preferred_locale: "ar" | "en";
 };
 
 const AuthContext = createContext<Ctx | null>(null);
@@ -35,13 +45,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(await api<User>("/auth/me"));
   }, []);
 
+  const signup = useCallback(async (data: SignupData) => {
+    const res = await post<{ access_token: string }>("/auth/signup", data);
+    setToken(res.access_token);
+    setUser(await api<User>("/auth/me"));
+  }, []);
+
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
     window.location.href = "/login";
   }, []);
 
-  return <AuthContext.Provider value={{ user, ready, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, ready, login, signup, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): Ctx {

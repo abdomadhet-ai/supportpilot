@@ -86,8 +86,16 @@ sender (`app/channels/outbound.py`).
 
 ## Dashboard
 
-Open http://localhost:3000 and sign in (workspace `demo`, `admin@demo.test`, the
-`SEED_PASSWORD` from `.env`). Arabic by default; switch to English at the bottom of the sidebar.
+Open http://localhost:3000 and either:
+
+- **Create your own workspace** ("New here? Create a workspace"): company name, a workspace id
+  you sign in with, and your admin email and password. It starts empty: default channels,
+  SLA grid and action policies, no tickets, no knowledge base. You land on Settings → Channels,
+  where you create a channel key (shown once) and get a ready-to-run test command.
+  Sign-up is on by default; set `ALLOW_SIGNUP=false` for a private install.
+- **Or try the demo**: workspace `demo`, `admin@demo.test`, the `SEED_PASSWORD` from `.env`.
+
+Arabic by default; switch to English at the bottom of the sidebar.
 
 | Page | What it does |
 |---|---|
@@ -95,7 +103,7 @@ Open http://localhost:3000 and sign in (workspace `demo`, `admin@demo.test`, the
 | Ticket | Conversation; AI draft with confidence and sources (send as is / edit and send / regenerate); internal notes; escalate, assign, resolve, close; escalation reasons; actions with approve / reject; run a tool; customer panel; AI analysis with cost and latency |
 | Approvals | Every action waiting for approval across tickets |
 | Knowledge base | Documents (upload, new version, re-index, archive), FAQ, URL (stub), knowledge gaps, search tester |
-| Settings | Auto-send and escalation thresholds, team routing, action policies, SLA grid (admins edit, supervisors view) |
+| Settings | Auto-send and escalation thresholds, team routing; **Team** (add members, change role/team, deactivate, set a new password); **Channels** (ingest addresses, create or replace keys, add channels); action policies; SLA grid. Admins edit, supervisors view |
 
 ## Analytics
 
