@@ -164,10 +164,18 @@ def classification(**overrides) -> dict:
     return {**NEUTRAL_CLASSIFICATION, **overrides, "flags": flags}
 
 
+def draft(**overrides) -> dict:
+    return {"reply": "Delivery takes 3-5 business days.", "answerable": True,
+            "cited_sources": ["S1"], "confidence": 0.9, "reason": "covered by policy",
+            **overrides}
+
+
 @pytest.fixture(autouse=True)
 def fake_llm(monkeypatch) -> FakeLLM:
-    llm = FakeLLM(handlers={"classify": lambda user: classification()})
+    llm = FakeLLM(handlers={"classify": lambda user: classification(),
+                            "draft": lambda user: draft()})
     monkeypatch.setattr("app.pipeline.classify.get_llm", lambda: llm)
+    monkeypatch.setattr("app.pipeline.draft.get_llm", lambda: llm)
     return llm
 
 

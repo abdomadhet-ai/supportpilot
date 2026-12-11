@@ -45,8 +45,10 @@ def test_normal_message_is_classified_routed_and_given_an_sla(db, acme, fake_llm
     _, ctx = receive(db, ch, chat("فين الأوردر ORD-1001؟ موبايلي 01001234567"))
 
     t = ctx.ticket
+    # No KB article exists in this test, so a person must answer (no_kb_sources).
     assert (t.category, t.priority, t.status, t.team) == (
-        Category.shipping, Priority.medium, TicketStatus.new, "logistics")
+        Category.shipping, Priority.medium, TicketStatus.escalated, "logistics")
+    assert db.scalar(select(Escalation.reason_code)) == "no_kb_sources"
     assert t.language == "ar" and ctx.customer.language == "ar"
     assert t.sla_first_response_due_at is not None
     assert "model: medium" in t.priority_reason
@@ -64,7 +66,8 @@ def test_normal_message_is_classified_routed_and_given_an_sla(db, acme, fake_llm
     steps = db.scalars(select(AuditLog.event).where(AuditLog.event.like("pipeline.%"))
                        .order_by(AuditLog.created_at)).all()
     assert steps == ["pipeline.intake", "pipeline.pii", "pipeline.classify",
-                     "pipeline.sensitivity", "pipeline.priority", "pipeline.retrieve"]
+                     "pipeline.sensitivity", "pipeline.priority", "pipeline.retrieve",
+                     "pipeline.draft", "pipeline.route"]
 
 
 def test_system_prompt_marks_customer_text_as_untrusted(db, acme, fake_llm):

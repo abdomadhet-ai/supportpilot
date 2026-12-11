@@ -4,7 +4,7 @@ AI customer-support platform: receives customer messages (email, web chat, API),
 prioritises them, answers from the knowledge base with citations, proposes controlled actions,
 and hands sensitive cases to people. Arabic (including Egyptian dialect) and English.
 
-> Status: **phase 4 of 8 (knowledge base + RAG)**. See [docs/decisions.md](docs/decisions.md).
+> Status: **phase 5 of 8 (reply drafting + auto-send)**. See [docs/decisions.md](docs/decisions.md).
 
 ## Run it
 
@@ -66,6 +66,17 @@ embedded by the worker. Try the search with `GET /api/v1/kb/search?q=...`; quest
 good match are listed at `GET /api/v1/kb/gaps`. `make analyse` also indexes pending documents
 (the seeded articles).
 
+## Agent API
+
+`GET /api/v1/tickets` (inbox; filters `status`, `priority`, `category`, `channel`, `team`,
+`assignee=me|none|<id>`, `sla=at_risk|breached`, `q`), `GET /api/v1/tickets/{id}` (conversation,
+classification with reasons, draft with sources, escalations, actions, customer), and
+`POST .../reply` (send draft as is or edited, or own text), `.../regenerate`, `.../notes`,
+`.../escalate`, `.../assign`, `.../status`.
+
+Replies are recorded and audited but **not delivered** yet: every channel uses a log-only
+sender (`app/channels/outbound.py`).
+
 ## Common commands
 
 | Command | What it does |
@@ -103,9 +114,9 @@ Pipeline steps, each its own module in `backend/app/pipeline/`:
 | 4 | sensitivity → escalate to a person | `sensitivity.py` | ✅ |
 | 5 | priority, team, SLA | `priority.py` | ✅ |
 | 6 | knowledge-base retrieval (hybrid search, gaps) | `retrieve.py`, `app/kb/` | ✅ |
-| 7 | draft reply with sources and confidence | phase 5 | |
+| 7 | draft reply with sources and confidence | `draft.py` | ✅ |
 | 8 | propose actions → policy engine | phase 6 | |
-| 9 | route: auto-send or human review | phase 5 | |
+| 9 | route: auto-send or human review | `route.py` | ✅ |
 
 The LLM is behind `app/llm/base.py:LLMProvider` (OpenAI implementation in
 `openai_provider.py`; tests use `fake.py`, so they need no key and cost nothing).

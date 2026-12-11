@@ -21,18 +21,19 @@ from app.db.models import InboundEvent, Message, Tenant
 from app.db.tenancy import set_tenant
 from app.pipeline.classify import ClassifyStep
 from app.pipeline.context import PipelineContext, Step
+from app.pipeline.draft import DraftStep
 from app.pipeline.intake import IntakeStep
 from app.pipeline.pii import PIIStep
 from app.pipeline.priority import PriorityStep
 from app.pipeline.retrieve import RetrieveStep
+from app.pipeline.route import RouteStep
 from app.pipeline.sensitivity import SensitivityStep
 
 log = logging.getLogger(__name__)
 
 # Steps after intake also run on their own to re-analyse a ticket (see analyse_message).
 ANALYSIS_STEPS: list[Step] = [PIIStep(), ClassifyStep(), SensitivityStep(), PriorityStep(),
-                              RetrieveStep()]
-# Later phases append: draft, actions, route.
+                              RetrieveStep(), DraftStep(), RouteStep()]
 DEFAULT_STEPS: list[Step] = [IntakeStep(), *ANALYSIS_STEPS]
 
 PROCESSABLE = (InboundStatus.received, InboundStatus.failed)
@@ -114,7 +115,8 @@ class _StepFailed(Exception):
 
 
 def analyse_message(db: Session, tenant_id: uuid.UUID, message_id: uuid.UUID,
-                    steps: Sequence[Step] | None = None) -> PipelineContext | None:
+                    steps: Sequence[Step] | None = None,
+                    allow_auto_send: bool = True) -> PipelineContext | None:
     """Run the analysis steps (PII → classify → sensitivity → priority) on a stored inbound
     message: used for seeded tickets and for re-analysing a ticket on demand."""
     steps = ANALYSIS_STEPS if steps is None else steps
@@ -127,6 +129,7 @@ def analyse_message(db: Session, tenant_id: uuid.UUID, message_id: uuid.UUID,
     ctx = PipelineContext(tenant_id=tenant_id,
                           settings=load_settings(db.get(Tenant, tenant_id).settings),
                           customer=ticket.customer, ticket=ticket, message=message)
+    ctx.data["allow_auto_send"] = allow_auto_send
     ctx.data["inbound_message_count"] = sum(
         1 for m in ticket.messages if m.direction == MessageDirection.inbound)
     try:

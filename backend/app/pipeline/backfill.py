@@ -83,7 +83,7 @@ def main() -> None:
     for tenant_id, message_id in todo:
         if sync:
             with SessionLocal() as db:
-                ctx = analyse_message(db, tenant_id, message_id)
+                ctx = analyse_message(db, tenant_id, message_id, allow_auto_send=False)
                 t = ctx.ticket
                 reasons = ",".join(ctx.data.get("escalation_reasons", {})) or "-"
                 print(f"  {t.category.value:15} {t.priority.value:7} {t.status.value:10} "
@@ -91,7 +91,7 @@ def main() -> None:
         else:
             from app.workers.tasks import analyse_message_task
 
-            analyse_message_task.delay(str(tenant_id), str(message_id))
+            analyse_message_task.delay(str(tenant_id), str(message_id), False)
     if not sync:
         print("Enqueued; the worker will process them.")
 

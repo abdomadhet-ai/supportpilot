@@ -57,9 +57,10 @@ def requeue_stale() -> int:
     retry_backoff=True,
     max_retries=MAX_ATTEMPTS - 1,
 )
-def analyse_message_task(tenant_id: str, message_id: str) -> str:
+def analyse_message_task(tenant_id: str, message_id: str, allow_auto_send: bool = True) -> str:
     with SessionLocal() as db:
-        ctx = analyse_message(db, uuid.UUID(tenant_id), uuid.UUID(message_id))
+        ctx = analyse_message(db, uuid.UUID(tenant_id), uuid.UUID(message_id),
+                              allow_auto_send=allow_auto_send)
     return "skipped" if ctx is None else "analysed"
 
 

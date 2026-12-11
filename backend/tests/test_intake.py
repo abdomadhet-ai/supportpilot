@@ -51,7 +51,8 @@ def count(db, model, tenant):
 
 def test_first_message_creates_customer_ticket_and_message(db, acme):
     ch, _ = make_channel(db, acme, ChannelType.email)
-    event, ctx = receive(db, ch, mail("<a1@m>", "Where is my order?\n\n> quoted"))
+    event, ctx = receive(db, ch, mail("<a1@m>", "Where is my order?\n\n> quoted"),
+                         steps=[IntakeStep()])
 
     assert ctx.is_new_ticket and not ctx.duplicate
     assert ctx.ticket.status == TicketStatus.new
@@ -137,7 +138,8 @@ def test_reply_reopens_resolved_ticket_but_closed_ticket_starts_new_one(db, acme
     first.ticket.resolved_at = datetime.now(UTC)
     db.commit()
 
-    _, again = receive(db, ch, {"session_id": "s1", "visitor": v, "text": "still broken"})
+    _, again = receive(db, ch, {"session_id": "s1", "visitor": v, "text": "still broken"},
+                       steps=[IntakeStep()])
     assert again.ticket.id == first.ticket.id
     assert again.ticket.status == TicketStatus.open and again.ticket.resolved_at is None
 

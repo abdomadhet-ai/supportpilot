@@ -29,3 +29,16 @@ def enqueue_kb_index(tenant_id: uuid.UUID, document_id: uuid.UUID) -> bool:
     except Exception:
         log.warning("could not enqueue KB indexing for %s", document_id, exc_info=True)
         return False
+
+
+def enqueue_analysis(tenant_id: uuid.UUID, message_id: uuid.UUID,
+                     allow_auto_send: bool = False) -> bool:
+    """Re-run analysis and drafting for a stored message (the 'regenerate' button)."""
+    from app.workers.tasks import analyse_message_task
+
+    try:
+        analyse_message_task.delay(str(tenant_id), str(message_id), allow_auto_send)
+        return True
+    except Exception:
+        log.warning("could not enqueue analysis for %s", message_id, exc_info=True)
+        return False

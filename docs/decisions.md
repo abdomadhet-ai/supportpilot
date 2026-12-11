@@ -133,3 +133,23 @@ Split on Markdown headings, then paragraphs, into ~900-character chunks with ~15
 overlap; each chunk starts with "title — heading" so it makes sense on its own and the
 keyword search sees the title. Character-based, which works the same for Arabic and English.
 Scanned PDFs (images) are rejected with a clear message: OCR is out of scope.
+
+## D24. Grounded drafts with validated citations (phase 5)
+The draft prompt gives numbered sources (`S1`…) and allows only facts from them. The model
+returns `{reply, answerable, cited_sources, confidence, reason}` (structured output). Cited ids
+are checked against the sources actually given; a reply that cites none (or only unknown ids),
+or that the model calls not answerable, has its confidence capped at 0.3. Placeholders such as
+`[EMAIL_1]` in the reply are restored to the customer's real values before saving.
+With no relevant source, no draft is generated and the ticket goes to a person
+(`no_kb_sources` escalation), which also avoids paying for a reply we would not trust.
+
+## D25. Auto-send needs every condition (phase 5)
+Not escalated, a draft exists, answerable, confidence ≥ `auto_send_min_confidence` (0.85),
+category in `auto_send_categories` (shipping, general by default), no action waiting for
+approval, and the run allows it. Re-generation from the dashboard and `make analyse`
+never auto-send. Every decision lists its blockers in the audit log.
+
+## D26. Outbound delivery is log-only in the MVP (phase 5)
+Replies are stored as outbound messages and audited, and a per-channel `ChannelSender` is
+called; today every channel uses `LogSender`, which does not reach the customer. Real
+senders (SMTP/SendGrid, chat push, WhatsApp) plug in at `app/channels/outbound.py`.
