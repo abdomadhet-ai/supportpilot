@@ -4,7 +4,7 @@ AI customer-support platform: receives customer messages (email, web chat, API),
 prioritises them, answers from the knowledge base with citations, proposes controlled actions,
 and hands sensitive cases to people. Arabic (including Egyptian dialect) and English.
 
-> Status: **phase 7 of 8 (dashboard)**. See [docs/decisions.md](docs/decisions.md).
+> Status: **all 8 phases done** (MVP). See [docs/decisions.md](docs/decisions.md).
 
 ## Run it
 
@@ -97,6 +97,74 @@ Open http://localhost:3000 and sign in (workspace `demo`, `admin@demo.test`, the
 | Knowledge base | Documents (upload, new version, re-index, archive), FAQ, URL (stub), knowledge gaps, search tester |
 | Settings | Auto-send and escalation thresholds, team routing, action policies, SLA grid (admins edit, supervisors view) |
 
+## Analytics
+
+`GET /api/v1/analytics?days=30` (supervisor/admin) and the Analytics page: volume by day,
+category and channel; auto-resolve rate (an AI reply and never a human one); escalation rate;
+time to first response (median/average); first-response SLA met; AI draft edit rate; model
+tokens, cost and latency per pipeline step and per ticket; CSAT is a stub (not collected yet).
+Each ticket also shows its own model calls, tokens, cost and latency.
+
+## Quality: evaluation
+
+`eval/tickets.jsonl` holds 50 labelled tickets (25 Arabic incl. Egyptian, 25 English) with the
+expected category, priority, escalation and escalation reasons, including legal threats,
+self-harm, violence, phishing, account takeover, large refunds, an unhappy VIP, a request for
+a human and prompt-injection attempts. `make eval` runs the real masking, prompt, rules and
+priority code against the configured model and writes `eval/results/<time>.json`.
+
+Latest run (gpt-4o-mini, 50 tickets, $0.012, p50 2.0 s per ticket):
+
+| Field | All | Arabic | English |
+|---|---|---|---|
+| category | 100% | 100% | 100% |
+| escalate (yes/no) | 100% | 100% | 100% |
+| escalation reasons | 100% | 100% | 100% |
+| priority, exact | 78% | 72% | 84% |
+| priority, within one level | 100% | 100% | 100% |
+
+Escalation recall and precision: 100% / 100%. Caveat: the classification prompt was refined
+twice against this same set (sentiment wording and where phishing belongs), so these numbers
+are optimistic; add a held-out set before trusting them for a new tenant.
+
+## Load test
+
+`make loadtest` stops the normal worker, starts one with `LLM_PROVIDER=fake`
+(1 s simulated latency per model call, concurrency 16), sends 1000 messages (plus 20 webhook
+retries) from 50 concurrent senders to a separate `loadtest` tenant, waits for the workers and
+checks the database. Latest result:
+
+| Measure | Result |
+|---|---|
+| Events processed / failed | 1000 / 0 |
+| Duplicates (retries) stored | 0 (messages = 1000 unique) |
+| Tickets = chat sessions, customers = visitors, duplicate customers | ✅ / ✅ / 0 |
+| End-to-end throughput | 6.6 tickets/s (≈ 16 workers ÷ 3 model calls of 1 s: model-bound) |
+| Event latency received → processed | p50 43 s, p95 68 s (queue backlog of a 1000-ticket burst) |
+| Ingest | 1020 accepted (HTTP 202); 550 extra attempts got 429 from the 600/min per-IP limit and were retried |
+
+Throughput grows with worker concurrency (the work is mostly waiting on the model API); the
+per-IP ingest limit is what a single sending server hits first.
+
+## Security
+
+- JWT (HS256) with RBAC: admin, supervisor, agent; the app refuses to start in production with
+  the default secret. Every query is tenant-scoped in the ORM (see D2).
+- Sign-in: per-IP (30/min) and per-account (10 per 15 min) limits; failed sign-ins are audited
+  without the password; constant-time check for unknown users.
+- Ingest: per-channel keys stored as SHA-256, per-IP and per-channel rate limits, payload
+  validation, request size limits (512 KB, 11 MB for uploads, chunked bodies refused).
+- Personal data is masked before any text reaches the model; placeholders are restored only
+  in the reply to the same customer.
+- Prompt injection: customer text and KB text are marked as untrusted data in every prompt; the
+  model can only propose tools, and the policy engine checks ownership, amounts and limits
+  whatever the model asked (see D27).
+- Security headers on the API and the dashboard (CSP, frame denial, nosniff, no referrer).
+- Full audit trail: pipeline steps, decisions, replies, actions, approvals, settings changes.
+- Known gaps for production: JWT in `localStorage` (move to httpOnly cookie + CSRF), no
+  per-user API rate limit, no SSO/2FA, mock adapters only, outbound replies are log-only,
+  audit payloads of actions include the inputs (e.g. an address).
+
 ## Common commands
 
 | Command | What it does |
@@ -106,6 +174,8 @@ Open http://localhost:3000 and sign in (workspace `demo`, `admin@demo.test`, the
 | `make migration m="..."` | new Alembic migration from model changes |
 | `make seed` | load demo data (`python -m seed.run --reset` to recreate) |
 | `make analyse` | index pending KB documents, retry failed messages, classify unclassified tickets (uses OpenAI) |
+| `make eval` | run the 50 labelled Arabic/English tickets against the configured model; per-field accuracy + failures |
+| `make loadtest` | 1000 tickets through ingest + queue + pipeline with a simulated model (no API cost) |
 | `make lint` | ruff |
 
 ## Architecture
@@ -186,6 +256,12 @@ the caller's tenant and SQLAlchemy adds the tenant filter to every ORM query aut
 3. Add tests next to `tests/test_channels.py`. Creating the channel through
    `POST /api/v1/channels` then works, and the rest of the pipeline needs no change.
    (Provider webhook verification handshakes, if any, get their own small route.)
+
+### Add an LLM provider (e.g. Claude)
+Implement `LLMProvider.structured(system, user, schema, name)` in `app/llm/` (return a
+validated Pydantic instance plus `LLMUsage` with tokens, cost and latency; raise `LLMRefused`
+when the model refuses), add its prices to `pricing.py`, and select it in `factory.py` by
+`LLM_PROVIDER`. Run `make eval` to compare it with the current model before switching.
 
 ### Add an action (tool)
 1. In `backend/app/tools/registry.py`, add a Pydantic args model and a `Tool(...)` entry:

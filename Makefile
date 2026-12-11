@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate migration seed analyse test lint shell eval
+.PHONY: loadtest up down logs migrate migration seed analyse test lint shell eval
 
 up:            ## Build and start everything
 	docker compose up --build -d
@@ -30,5 +30,10 @@ lint:
 shell:
 	docker compose run --rm api bash
 
-eval:          ## Run the evaluation set (added in phase 8)
-	@echo "The evaluation set is added in phase 8."
+loadtest: ## 1000 tickets through the queue with a simulated LLM (no API cost)
+	docker compose stop worker
+	docker compose run -d --rm --name supportpilot-loadworker -e LLM_PROVIDER=fake -e FAKE_LLM_LATENCY_MS=1000 -e EMBEDDING_PROVIDER=fake worker celery -A app.workers.celery_app worker --concurrency=16 --loglevel=warning
+	docker compose run --rm api python -m app.loadtest --n 1000; status=$$?; docker stop supportpilot-loadworker; docker compose start worker; exit $$status
+
+eval: ## run the labelled eval set against the configured LLM
+	docker compose run --rm api python -m app.evaluation

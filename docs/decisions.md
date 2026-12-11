@@ -198,3 +198,25 @@ values (statuses, reasons, tools). The switch sets `lang`/`dir` on `<html>`; lay
 logical Tailwind utilities (`ms-`, `me-`, `border-e`, `text-start`), so one markup serves both
 directions. Customer content uses `dir="auto"` per block, so an English message reads LTR
 inside the Arabic UI and vice versa; ids, JSON and policy reasons are isolated as LTR.
+
+## D34. Analytics computed on demand from the operational tables (phase 8)
+No separate warehouse or rollup tables: at MVP volume the queries are cheap and always
+consistent. Model usage comes from the audit log, where every LLM step records tokens, cost
+and latency, so classification, actions and drafting are counted the same way. Rollups (or a
+read replica) are the step when a tenant has hundreds of thousands of tickets.
+
+## D35. The evaluation runs the real code without a database (phase 8)
+`app/evaluation.py` calls the same masking, prompt, sensitivity rules and priority rules as the
+pipeline, so a prompt or rule change is measured exactly as it will run. Priority is scored
+exact and "within one level", because the labels themselves are a judgement call. The prompt
+was tuned twice against this set (see README), so the numbers are optimistic.
+
+## D36. Simulated model for load tests (phase 8)
+`LLM_PROVIDER=fake` answers from keywords with a configurable delay. The load test measures
+the system around the model (ingest, queue, locks, dedup, database), which a real model would
+only make slower and cost money for 1000 tickets. Model quality is measured by `make eval`.
+
+## D37. Login throttling and request hardening (phase 8)
+Per-IP and per-account limits on sign-in (fail open if Redis is down, as D14), failed sign-ins
+audited without secrets, chunked request bodies refused because their size cannot be checked
+up front, and security headers on both the API and the dashboard.

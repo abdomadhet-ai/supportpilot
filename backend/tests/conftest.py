@@ -119,8 +119,9 @@ from app.db.enums import ChannelType  # noqa: E402
 from app.db.models import Channel  # noqa: E402
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def limiter() -> Iterator[MemoryRateLimiter]:
+    """A fresh in-memory limiter per test (login and ingest limits must not leak)."""
     lim = MemoryRateLimiter()
     app.dependency_overrides[get_rate_limiter] = lambda: lim
     yield lim

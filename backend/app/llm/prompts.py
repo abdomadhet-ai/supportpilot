@@ -25,12 +25,14 @@ category (pick one):
 - billing: invoices, charges, payment problems, subscriptions
 - technical: app/website errors, bugs, crashes
 - shipping: delivery status, delays, address, carrier
-- account_access: login, password, locked or taken-over account
+- account_access: login, password, locked or taken-over account, phishing or stolen credentials
 - refund: return or money-back request
 - complaint: dissatisfaction with service/staff/product that is not mainly one of the above
 - general: questions about policies, products, store info
 
-sentiment: very_negative (angry, insulting, threatening), negative, neutral, positive.
+sentiment: very_negative (clear anger, insults, threats, "I'm done with you"), negative
+(unhappy but calm, e.g. a broken item or a delay stated plainly), neutral, positive.
+Colloquial or Egyptian Arabic wording is not by itself a sign of stronger emotion.
 language: the customer's language: "ar" for any Arabic (incl. Egyptian and Franco-Arabic), "en"
 for English, otherwise the ISO 639-1 code.
 intent: what the customer wants, in a few English words.
@@ -38,7 +40,8 @@ summary: one sentence in English for a support agent (no personal data).
 suggested_priority: low | medium | high | urgent, with priority_reason in a few English words.
   urgent: safety risk, security incident, legal threat, or money lost right now.
   high: order blocked/lost, cannot log in, payment failed, repeated unresolved contact.
-  medium: normal problem needing action. low: question or feedback, nothing blocked.
+  medium: normal problem needing action (e.g. return a damaged item, wrong size).
+  low: question or feedback, nothing blocked.
 
 flags (true only when the customer clearly says so, not when merely possible):
 - legal_threat: lawyer, court, lawsuit, consumer-protection agency, regulator, police report

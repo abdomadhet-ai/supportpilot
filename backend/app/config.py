@@ -24,6 +24,7 @@ class Settings(BaseSettings):
 
     llm_provider: str = "openai"
     llm_model: str = "gpt-4o-mini"
+    fake_llm_latency_ms: int = 0  # LLM_PROVIDER=fake only: simulated API latency
     openai_api_key: SecretStr | None = None
 
     embedding_provider: str = "openai"

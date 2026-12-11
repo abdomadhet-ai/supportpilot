@@ -123,6 +123,7 @@ export interface Customer {
 
 export interface TicketDetail extends TicketSummary {
   priority_reason: string | null;
+  usage: { llm_calls: number; tokens: number; cost_usd: number; llm_latency_ms: number };
   customer: Customer;
   messages: Message[];
   classification: Classification | null;

@@ -80,3 +80,25 @@ def test_draft_and_actions_schemas_are_accepted_by_openai_strict_mode():
     # The union of calls becomes anyOf (strict mode rejects oneOf).
     s = type_to_response_format_param(ActionsOutput)["json_schema"]["schema"]
     assert "anyOf" in s["properties"]["calls"]["items"]
+
+
+def test_simulated_llm_outputs_match_the_real_schemas(monkeypatch):
+    from app.config import get_settings
+    from app.llm import factory
+    from app.llm.prompts import classify_user_prompt
+    from app.pipeline.actions import ActionsOutput
+    from app.pipeline.classify import ClassificationOutput
+    from app.pipeline.draft import DraftOutput
+
+    factory.get_llm.cache_clear()
+    monkeypatch.setattr(get_settings(), "llm_provider", "fake")
+    llm = factory.get_llm()
+    factory.get_llm.cache_clear()
+    user = classify_user_prompt([("customer", "فين الأوردر ORD-1001؟")], {"tier": "standard"})
+    c = llm.structured(system="", user=user, schema=ClassificationOutput, name="classify").value
+    assert c.category.value == "shipping" and c.language == "ar"
+    a = llm.structured(system="", user=user, schema=ActionsOutput, name="actions").value
+    assert a.calls[0].order_id == "ORD-1001"
+    d = llm.structured(system="", user='<source id="S1">x</source>', schema=DraftOutput,
+                       name="draft").value
+    assert d.cited_sources == ["S1"] and llm.calls == []  # no prompt history kept

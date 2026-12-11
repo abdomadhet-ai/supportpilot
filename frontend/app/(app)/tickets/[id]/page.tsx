@@ -266,11 +266,11 @@ function AnalysisCard({ tk }: { tk: TicketDetail }) {
         {tk.priority_reason && (<><dt className="text-slate-500">{t.why}</dt><dd className="ltr text-start text-xs">{tk.priority_reason}</dd></>)}
         {c.sensitivity_reasons.length > 0 && (
           <><dt className="text-slate-500">{t.escalations}</dt>
-            <dd className="flex flex-wrap gap-1">{c.sensitivity_reasons.map((r) => <Badge key={r} tone="red">{e(r)}</Badge>)}</dd></>
+            <dd className="flex flex-wrap gap-1">{c.sensitivity_reasons.map((r) => <Badge key={r} tone="red" title={r}>{e(r.split(":")[0])}</Badge>)}</dd></>
         )}
       </dl>
       <div className="ltr mt-3 border-t border-slate-100 pt-2 text-end text-xs text-slate-400">
-        {c.model} · {c.prompt_tokens + c.completion_tokens} tok · ${Number(c.cost_usd).toFixed(5)} · {c.latency_ms} ms
+        {c.model} · {tk.usage.llm_calls} calls · {tk.usage.tokens} tok · ${tk.usage.cost_usd.toFixed(5)} · {tk.usage.llm_latency_ms} ms
       </div>
     </Card>
   );

@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import case, func, nulls_last, or_, select
+from sqlalchemy import Numeric, case, cast, func, nulls_last, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import audit
@@ -26,6 +26,7 @@ from app.db.enums import (
 )
 from app.db.models import (
     Action,
+    AuditLog,
     Channel,
     Classification,
     Customer,
@@ -153,8 +154,16 @@ class ActionOut(BaseModel):
     created_at: datetime
 
 
+class Usage(BaseModel):
+    llm_calls: int
+    tokens: int
+    cost_usd: float
+    llm_latency_ms: int
+
+
 class TicketDetail(TicketSummary):
     priority_reason: str | None
+    usage: Usage
     customer: CustomerOut
     messages: list[MessageOut]
     classification: ClassificationOut | None
@@ -221,9 +230,17 @@ def _detail(db: Session, t: Ticket) -> TicketDetail:
     draft = db.scalar(select(SuggestedReply).where(SuggestedReply.ticket_id == t.id,
                                                    SuggestedReply.status == ReplyStatus.draft)
                       .order_by(SuggestedReply.created_at.desc()).limit(1))
+    p = AuditLog.payload
+    calls, tokens, cost, latency = db.execute(
+        select(func.count(), func.coalesce(func.sum(cast(p["tokens"].astext, Numeric)), 0),
+               func.coalesce(func.sum(cast(p["cost_usd"].astext, Numeric)), 0),
+               func.coalesce(func.sum(cast(p["latency_ms"].astext, Numeric)), 0))
+        .where(AuditLog.ticket_id == t.id, p.has_key("tokens"))).one()
     return TicketDetail.model_validate({
         **_summary(t, now),
         "priority_reason": t.priority_reason,
+        "usage": {"llm_calls": calls, "tokens": int(tokens), "cost_usd": float(cost),
+                  "llm_latency_ms": int(latency)},
         "customer": CustomerOut.model_validate(t.customer),
         "messages": [MessageOut.model_validate(m) for m in t.messages],
         "classification": ClassificationOut.model_validate(cls) if cls else None,
