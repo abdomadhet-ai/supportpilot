@@ -10,8 +10,10 @@ import sys
 from sqlalchemy import select
 
 from app.db.enums import InboundStatus, MessageDirection
-from app.db.models import InboundEvent, Message, Ticket
+from app.db.models import InboundEvent, Message, Tenant, Ticket
 from app.db.session import SessionLocal
+from app.db.tenancy import set_tenant
+from app.kb.indexing import index_document, pending_documents
 from app.llm.base import LLMNotConfigured
 from app.llm.factory import get_llm
 from app.pipeline.runner import analyse_message, process_inbound_event
@@ -30,6 +32,22 @@ def pending_messages(db) -> list[tuple]:
         if latest:
             out.append((ticket.tenant_id, latest.id))
     return out
+
+
+def index_pending_kb() -> None:
+    """Index KB documents still pending (e.g. seeded) so answers can cite them."""
+    with SessionLocal() as db:
+        tenant_ids = db.scalars(select(Tenant.id)).all()
+    total = 0
+    for tid in tenant_ids:
+        with SessionLocal() as db:
+            set_tenant(db, tid)
+            for doc in pending_documents(db):
+                if doc.raw_text:
+                    total += 1
+                    print(f"  indexed {index_document(db, doc):2} chunk(s): {doc.title}")
+            db.commit()
+    print(f"{total} KB document(s) indexed")
 
 
 def retry_failed_events(sync: bool) -> None:
@@ -57,6 +75,7 @@ def main() -> None:
         get_llm()
     except LLMNotConfigured as e:
         sys.exit(f"Cannot analyse: {e}. Add it to .env, then: docker compose up -d api worker")
+    index_pending_kb()
     retry_failed_events(sync)
     with SessionLocal() as db:
         todo = pending_messages(db)

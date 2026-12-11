@@ -14,7 +14,7 @@ class TenantSettings(BaseModel):
     # Escalate when the same unresolved issue comes back this many times.
     repeat_contact_threshold: int = 3
     # Minimum relevance for a KB result to count as a usable source.
-    kb_min_relevance: float = 0.35
+    kb_min_relevance: float = 0.30
     # Which team receives tickets of each category; escalations go to "escalations".
     category_teams: dict[str, str] = {
         "billing": "billing",

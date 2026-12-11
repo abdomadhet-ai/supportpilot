@@ -24,13 +24,15 @@ from app.pipeline.context import PipelineContext, Step
 from app.pipeline.intake import IntakeStep
 from app.pipeline.pii import PIIStep
 from app.pipeline.priority import PriorityStep
+from app.pipeline.retrieve import RetrieveStep
 from app.pipeline.sensitivity import SensitivityStep
 
 log = logging.getLogger(__name__)
 
 # Steps after intake also run on their own to re-analyse a ticket (see analyse_message).
-ANALYSIS_STEPS: list[Step] = [PIIStep(), ClassifyStep(), SensitivityStep(), PriorityStep()]
-# Later phases append: retrieve, draft, actions, route.
+ANALYSIS_STEPS: list[Step] = [PIIStep(), ClassifyStep(), SensitivityStep(), PriorityStep(),
+                              RetrieveStep()]
+# Later phases append: draft, actions, route.
 DEFAULT_STEPS: list[Step] = [IntakeStep(), *ANALYSIS_STEPS]
 
 PROCESSABLE = (InboundStatus.received, InboundStatus.failed)

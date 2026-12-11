@@ -64,7 +64,7 @@ def test_normal_message_is_classified_routed_and_given_an_sla(db, acme, fake_llm
     steps = db.scalars(select(AuditLog.event).where(AuditLog.event.like("pipeline.%"))
                        .order_by(AuditLog.created_at)).all()
     assert steps == ["pipeline.intake", "pipeline.pii", "pipeline.classify",
-                     "pipeline.sensitivity", "pipeline.priority"]
+                     "pipeline.sensitivity", "pipeline.priority", "pipeline.retrieve"]
 
 
 def test_system_prompt_marks_customer_text_as_untrusted(db, acme, fake_llm):

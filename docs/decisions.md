@@ -109,3 +109,27 @@ SLA deadlines come from `sla_policies` (tier × priority), measured from ticket 
 Without `OPENAI_API_KEY` an inbound message is stored, marked `failed` with a clear error, and
 not retried in a loop. `make analyse` retries failed messages and classifies unclassified
 tickets once the key is set.
+
+## D20. Hybrid search with Reciprocal Rank Fusion (phase 4)
+Each query runs two searches over current, indexed chunks: pgvector cosine distance (HNSW
+index) and Postgres full text (`simple` config, any-word query). The two ranked lists are
+merged with RRF (k=60), which needs no score calibration between the two. No extra re-ranking
+model yet: with a few hundred articles RRF is good enough and adds no latency or cost; a
+cross-encoder or LLM re-ranker can be added inside `hybrid_search` later.
+
+## D21. Relevance threshold on cosine similarity (phase 4)
+A passage counts as a source only if its vector similarity is ≥ `kb_min_relevance`
+(tenant setting, default 0.30). Measured on the demo KB with `text-embedding-3-small`:
+right answers 0.34–0.58 (Arabic and English, across languages), unrelated questions
+0.06–0.29. Below the threshold the question is stored in `kb_gaps` and shown to supervisors.
+
+## D22. Versioning keeps every version, searches only the current one (phase 4)
+Uploading with `replaces` creates version n+1 and sets the old row's `is_current = false`;
+its chunks stay but are excluded from search. Archive does the same without a new version.
+Re-index rebuilds a document's chunks from its stored text.
+
+## D23. Chunking (phase 4)
+Split on Markdown headings, then paragraphs, into ~900-character chunks with ~150 characters of
+overlap; each chunk starts with "title — heading" so it makes sense on its own and the
+keyword search sees the title. Character-based, which works the same for Arabic and English.
+Scanned PDFs (images) are rejected with a clear message: OCR is out of scope.

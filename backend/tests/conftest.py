@@ -169,3 +169,33 @@ def fake_llm(monkeypatch) -> FakeLLM:
     llm = FakeLLM(handlers={"classify": lambda user: classification()})
     monkeypatch.setattr("app.pipeline.classify.get_llm", lambda: llm)
     return llm
+
+
+# --- phase 4: fake embeddings everywhere ---------------------------------------------
+
+from app.llm.embeddings import FakeEmbeddingProvider  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def fake_embedder(monkeypatch) -> FakeEmbeddingProvider:
+    emb = FakeEmbeddingProvider()
+    monkeypatch.setattr("app.kb.search.get_embedder", lambda: emb)
+    monkeypatch.setattr("app.kb.indexing.get_embedder", lambda: emb)
+    return emb
+
+
+@pytest.fixture
+def kb_indexed_inline(monkeypatch, connection):
+    """Make the API index KB documents immediately instead of via Celery."""
+    from app.db.models import KBDocument
+    from app.db.tenancy import set_tenant
+    from app.kb.indexing import index_document
+
+    def run_now(tenant_id, doc_id):
+        s = _session(connection)
+        set_tenant(s, tenant_id)
+        index_document(s, s.get(KBDocument, doc_id))
+        s.commit()
+        s.close()
+
+    monkeypatch.setattr("app.workers.enqueue.enqueue_kb_index", run_now)

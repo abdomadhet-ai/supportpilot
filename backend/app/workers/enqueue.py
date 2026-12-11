@@ -16,3 +16,16 @@ def enqueue_inbound(event_id: uuid.UUID) -> bool:
         log.warning("could not enqueue inbound event %s; sweeper will retry", event_id,
                     exc_info=True)
         return False
+
+
+def enqueue_kb_index(tenant_id: uuid.UUID, document_id: uuid.UUID) -> bool:
+    """Queue (re)indexing of a KB document. If the broker is down the document stays
+    'pending' and `make analyse` (or the next reindex) picks it up."""
+    from app.workers.tasks import index_kb_document
+
+    try:
+        index_kb_document.delay(str(tenant_id), str(document_id))
+        return True
+    except Exception:
+        log.warning("could not enqueue KB indexing for %s", document_id, exc_info=True)
+        return False

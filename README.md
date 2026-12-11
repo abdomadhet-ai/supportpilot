@@ -4,7 +4,7 @@ AI customer-support platform: receives customer messages (email, web chat, API),
 prioritises them, answers from the knowledge base with citations, proposes controlled actions,
 and hands sensitive cases to people. Arabic (including Egyptian dialect) and English.
 
-> Status: **phase 3 of 8 (classification, priority, escalation)**. See [docs/decisions.md](docs/decisions.md).
+> Status: **phase 4 of 8 (knowledge base + RAG)**. See [docs/decisions.md](docs/decisions.md).
 
 ## Run it
 
@@ -57,6 +57,15 @@ The seeded demo tickets are not classified on start (that would spend API credit
 failed while the key was missing.
 New channels and keys: `POST /api/v1/channels` (admin), `POST /api/v1/channels/{id}/rotate-key`.
 
+## Knowledge base
+
+Upload PDF, DOCX, Markdown, HTML or text (`POST /api/v1/kb/documents`, multipart; send
+`replaces=<id>` to upload a new version), add FAQs (`POST /api/v1/kb/faq`), and register URLs
+(`POST /api/v1/kb/urls`, stored only: fetching is not built yet). Documents are chunked and
+embedded by the worker. Try the search with `GET /api/v1/kb/search?q=...`; questions with no
+good match are listed at `GET /api/v1/kb/gaps`. `make analyse` also indexes pending documents
+(the seeded articles).
+
 ## Common commands
 
 | Command | What it does |
@@ -65,7 +74,7 @@ New channels and keys: `POST /api/v1/channels` (admin), `POST /api/v1/channels/{
 | `make test` | backend tests (real Postgres, each test rolled back) |
 | `make migration m="..."` | new Alembic migration from model changes |
 | `make seed` | load demo data (`python -m seed.run --reset` to recreate) |
-| `make analyse` | retry failed messages and classify unclassified tickets (uses OpenAI) |
+| `make analyse` | index pending KB documents, retry failed messages, classify unclassified tickets (uses OpenAI) |
 | `make lint` | ruff |
 
 ## Architecture
@@ -93,7 +102,7 @@ Pipeline steps, each its own module in `backend/app/pipeline/`:
 | 3 | classify (structured output) | `classify.py` | ✅ |
 | 4 | sensitivity → escalate to a person | `sensitivity.py` | ✅ |
 | 5 | priority, team, SLA | `priority.py` | ✅ |
-| 6 | knowledge-base retrieval | phase 4 | |
+| 6 | knowledge-base retrieval (hybrid search, gaps) | `retrieve.py`, `app/kb/` | ✅ |
 | 7 | draft reply with sources and confidence | phase 5 | |
 | 8 | propose actions → policy engine | phase 6 | |
 | 9 | route: auto-send or human review | phase 5 | |
