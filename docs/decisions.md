@@ -185,3 +185,16 @@ address taken from the message.
 `MockOrderSystem` / `MockAccountSystem` serve `seed/fixtures/orders.json` in memory; state
 changes (refunds, address changes) live in one process only. Real systems implement the
 protocols in `app/tools/adapters/base.py`.
+
+## D32. Dashboard is a client-side app over the API (phase 7)
+Next.js App Router pages are client components calling the REST API with the JWT. The token
+is kept in `localStorage` for simplicity; the trade-off is exposure to XSS, mitigated by React
+escaping and no `dangerouslySetInnerHTML`. Moving to an httpOnly cookie + CSRF token is the
+production step. Live updates use polling (inbox 15 s, ticket 10 s) instead of websockets.
+
+## D33. Arabic/English without an i18n library (phase 7)
+Two typed dictionaries (`frontend/lib/i18n.tsx`), one for UI text and one for API enum
+values (statuses, reasons, tools). The switch sets `lang`/`dir` on `<html>`; layout uses
+logical Tailwind utilities (`ms-`, `me-`, `border-e`, `text-start`), so one markup serves both
+directions. Customer content uses `dir="auto"` per block, so an English message reads LTR
+inside the Arabic UI and vice versa; ids, JSON and policy reasons are isolated as LTR.

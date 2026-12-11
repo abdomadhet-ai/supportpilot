@@ -139,6 +139,7 @@ class EscalationOut(BaseModel):
 class ActionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+    ticket_id: uuid.UUID
     tool: str
     inputs: dict
     outputs: dict | None

@@ -1,1 +1,11 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", "Noto Sans Arabic", Tahoma, system-ui, sans-serif;
+}
+
+/* Numbers, ids and JSON stay left-to-right inside Arabic text. */
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

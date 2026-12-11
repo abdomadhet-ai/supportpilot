@@ -4,7 +4,7 @@ AI customer-support platform: receives customer messages (email, web chat, API),
 prioritises them, answers from the knowledge base with citations, proposes controlled actions,
 and hands sensitive cases to people. Arabic (including Egyptian dialect) and English.
 
-> Status: **phase 6 of 8 (actions + policy engine)**. See [docs/decisions.md](docs/decisions.md).
+> Status: **phase 7 of 8 (dashboard)**. See [docs/decisions.md](docs/decisions.md).
 
 ## Run it
 
@@ -83,6 +83,19 @@ sender (`app/channels/outbound.py`).
 `POST /api/v1/actions/{id}/approve|reject`, `POST /api/v1/tickets/{id}/actions`
 (an agent runs a tool; the policy still decides). Settings: `GET|PUT /api/v1/settings`,
 `/settings/action-policies[/{tool}]`, `/settings/sla`.
+
+## Dashboard
+
+Open http://localhost:3000 and sign in (workspace `demo`, `admin@demo.test`, the
+`SEED_PASSWORD` from `.env`). Arabic by default; switch to English at the bottom of the sidebar.
+
+| Page | What it does |
+|---|---|
+| Inbox | Open tickets sorted by priority, then SLA due time; filters for status, priority, category, channel, assignee, SLA risk; search |
+| Ticket | Conversation; AI draft with confidence and sources (send as is / edit and send / regenerate); internal notes; escalate, assign, resolve, close; escalation reasons; actions with approve / reject; run a tool; customer panel; AI analysis with cost and latency |
+| Approvals | Every action waiting for approval across tickets |
+| Knowledge base | Documents (upload, new version, re-index, archive), FAQ, URL (stub), knowledge gaps, search tester |
+| Settings | Auto-send and escalation thresholds, team routing, action policies, SLA grid (admins edit, supervisors view) |
 
 ## Common commands
 
