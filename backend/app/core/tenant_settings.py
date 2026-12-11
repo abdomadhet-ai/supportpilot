@@ -26,6 +26,17 @@ class TenantSettings(BaseModel):
         "general": "general",
     }
     escalation_team: str = "escalations"
+    # Some escalation reasons go to a specialised team instead of escalation_team.
+    escalation_reason_teams: dict[str, str] = {
+        "fraud_or_account_takeover": "security",
+        "security_breach": "security",
+    }
+    # Escalate when the classifier is less sure than this.
+    escalation_min_confidence: float = Field(default=0.6, ge=0, le=1)
+    # Very negative sentiment from these tiers is escalated.
+    negative_sentiment_escalation_tiers: list[str] = ["vip", "premium"]
+    # Earlier tickets of the same category within this many days count as repeat contact.
+    repeat_contact_window_days: int = 14
     default_currency: str = "EGP"
 
 

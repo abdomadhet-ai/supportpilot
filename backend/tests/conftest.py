@@ -142,3 +142,30 @@ def make_channel(db: Session, tenant: Tenant, type_: ChannelType, **config) -> t
     db.add(ch)
     db.commit()
     return ch, key
+
+
+# --- phase 3: a fake LLM is used everywhere unless a test sets its own handlers -----
+
+from app.llm.fake import FakeLLM  # noqa: E402
+
+NEUTRAL_CLASSIFICATION = {
+    "category": "general", "sentiment": "neutral", "language": "en",
+    "intent": "ask a question", "summary": "Customer asks a question.",
+    "suggested_priority": "low", "priority_reason": "question",
+    "flags": {"legal_threat": False, "safety_risk": False, "violence_threat": False,
+              "fraud_or_account_takeover": False, "security_breach": False,
+              "wants_human": False},
+    "refund_amount": None, "confidence": 0.9,
+}
+
+
+def classification(**overrides) -> dict:
+    flags = {**NEUTRAL_CLASSIFICATION["flags"], **overrides.pop("flags", {})}
+    return {**NEUTRAL_CLASSIFICATION, **overrides, "flags": flags}
+
+
+@pytest.fixture(autouse=True)
+def fake_llm(monkeypatch) -> FakeLLM:
+    llm = FakeLLM(handlers={"classify": lambda user: classification()})
+    monkeypatch.setattr("app.pipeline.classify.get_llm", lambda: llm)
+    return llm

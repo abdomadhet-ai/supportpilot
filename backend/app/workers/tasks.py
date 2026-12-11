@@ -7,7 +7,8 @@ from sqlalchemy.exc import OperationalError
 from app.db.enums import InboundStatus
 from app.db.models import InboundEvent
 from app.db.session import SessionLocal
-from app.pipeline.runner import process_inbound_event
+from app.llm.base import LLMNotConfigured
+from app.pipeline.runner import analyse_message, process_inbound_event
 from app.workers.celery_app import celery_app
 
 STALE_AFTER = timedelta(minutes=2)
@@ -17,6 +18,7 @@ MAX_ATTEMPTS = 5
 @celery_app.task(
     name="pipeline.process_inbound",
     autoretry_for=(Exception,),
+    dont_autoretry_for=(LLMNotConfigured,),  # needs a config change, not a retry
     retry_backoff=True,
     retry_backoff_max=300,
     retry_jitter=True,
@@ -44,3 +46,16 @@ def requeue_stale() -> int:
     for event_id in ids:
         process_inbound.delay(str(event_id))
     return len(ids)
+
+
+@celery_app.task(
+    name="pipeline.analyse_message",
+    autoretry_for=(Exception,),
+    dont_autoretry_for=(LLMNotConfigured,),
+    retry_backoff=True,
+    max_retries=MAX_ATTEMPTS - 1,
+)
+def analyse_message_task(tenant_id: str, message_id: str) -> str:
+    with SessionLocal() as db:
+        ctx = analyse_message(db, uuid.UUID(tenant_id), uuid.UUID(message_id))
+    return "skipped" if ctx is None else "analysed"

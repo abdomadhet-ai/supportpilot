@@ -14,9 +14,10 @@ class PipelineContext:
     """State passed from step to step for one inbound message."""
 
     tenant_id: uuid.UUID
-    event: InboundEvent
-    inbound: InboundMessage
     settings: TenantSettings
+    # None when re-analysing a message that is already stored (no intake step).
+    event: InboundEvent | None = None
+    inbound: InboundMessage | None = None
     customer: Customer | None = None
     ticket: Ticket | None = None
     message: Message | None = None

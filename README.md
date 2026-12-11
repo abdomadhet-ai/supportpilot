@@ -4,7 +4,7 @@ AI customer-support platform: receives customer messages (email, web chat, API),
 prioritises them, answers from the knowledge base with citations, proposes controlled actions,
 and hands sensitive cases to people. Arabic (including Egyptian dialect) and English.
 
-> Status: **phase 2 of 8 (ingest + queue + threading)**. See [docs/decisions.md](docs/decisions.md).
+> Status: **phase 3 of 8 (classification, priority, escalation)**. See [docs/decisions.md](docs/decisions.md).
 
 ## Run it
 
@@ -48,7 +48,13 @@ Payload per channel type:
 | `webchat` | `session_id`, `visitor{id?, email?, phone?, name?}`, `text`, `message_id?`, `page_url?` |
 | `api` | `customer{external_id?, email?, phone?, name?}`, `text`, `thread_id?`, `message_id?`, `subject?`, `attachments?`, `metadata?` |
 
-The response is `202 {"event_id", "duplicate"}`; the worker then creates or updates the ticket.
+The response is `202 {"event_id", "duplicate"}`; the worker then creates or updates the ticket,
+masks personal data, classifies it (category, sentiment, language, intent), checks whether a
+person must handle it, and sets priority, team and SLA. Every step is in `audit_log`.
+
+The seeded demo tickets are not classified on start (that would spend API credit). After you set
+`OPENAI_API_KEY`, run `make analyse` once: it classifies them and retries any message that
+failed while the key was missing.
 New channels and keys: `POST /api/v1/channels` (admin), `POST /api/v1/channels/{id}/rotate-key`.
 
 ## Common commands
@@ -59,6 +65,7 @@ New channels and keys: `POST /api/v1/channels` (admin), `POST /api/v1/channels/{
 | `make test` | backend tests (real Postgres, each test rolled back) |
 | `make migration m="..."` | new Alembic migration from model changes |
 | `make seed` | load demo data (`python -m seed.run --reset` to recreate) |
+| `make analyse` | retry failed messages and classify unclassified tickets (uses OpenAI) |
 | `make lint` | ruff |
 
 ## Architecture
@@ -77,9 +84,22 @@ flowchart LR
   UI[Next.js dashboard] --> API[REST API] --> DB
 ```
 
-Pipeline steps (phases 2-6), each its own module in `backend/app/pipeline/`:
-normalize & dedupe → PII masking → classify → sensitivity check → priority/SLA →
-KB retrieval → draft reply → propose actions (policy engine) → route; every step is audited.
+Pipeline steps, each its own module in `backend/app/pipeline/`:
+
+| # | Step | Module | Status |
+|---|---|---|---|
+| 1 | normalize, dedupe, thread into ticket | `intake.py`, `normalize.py` | ✅ |
+| 2 | mask personal data | `pii.py` | ✅ |
+| 3 | classify (structured output) | `classify.py` | ✅ |
+| 4 | sensitivity → escalate to a person | `sensitivity.py` | ✅ |
+| 5 | priority, team, SLA | `priority.py` | ✅ |
+| 6 | knowledge-base retrieval | phase 4 | |
+| 7 | draft reply with sources and confidence | phase 5 | |
+| 8 | propose actions → policy engine | phase 6 | |
+| 9 | route: auto-send or human review | phase 5 | |
+
+The LLM is behind `app/llm/base.py:LLMProvider` (OpenAI implementation in
+`openai_provider.py`; tests use `fake.py`, so they need no key and cost nothing).
 
 ## Layout
 

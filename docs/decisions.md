@@ -77,3 +77,35 @@ one sender handled by two workers at once cannot create two customers or two tic
 ## D14. Rate limiting fails open (phase 2)
 Fixed-window limits in Redis: 120/min per channel (configurable) and 600/min per IP. If Redis
 is unreachable requests are allowed and a warning is logged: ingestion staying up matters more.
+
+## D15. Structured outputs, never free-text parsing (phase 3)
+Classification uses OpenAI Structured Outputs: the Pydantic model `ClassificationOutput` is
+sent as a strict JSON schema and the SDK returns a validated object. A test checks the schema
+is accepted by strict mode. A model refusal is not retried: it falls back to "general,
+confidence 0", which sends the ticket to a person.
+
+## D16. PII masking before the LLM (phase 3)
+Emails, phones (incl. Arabic-Indic digits), Luhn-valid card numbers, IBANs and Egyptian national
+IDs become placeholders (`[PHONE_1]`) in `messages.body_redacted`; only that text is sent to the
+model. Order ids, amounts and dates stay. The placeholder→value mapping is kept in memory for
+the run only, never stored. Customer names are not masked yet (needs NER; noted for phase 8).
+
+## D17. Escalation = keyword rules OR model flags OR tenant rules (phase 3)
+Sensitive topics are caught by two independent signals so one missing does not let a case
+through: fixed Arabic/Egyptian/English keyword lists (Arabic letters normalized; English matched
+as whole words) and the classifier's flags. Each reason is recorded with its source (`rule`,
+`model`, `both`). Tenant rules add refund-over-limit, very negative VIP/premium, repeat contact
+(3rd message on a ticket, or 3rd ticket of the same category in 14 days) and low confidence.
+The "no relevant KB source" rule arrives with retrieval in phase 4/5.
+An escalated ticket still gets a priority and SLA; later phases may draft a reply for the
+agent, but never send one automatically.
+
+## D18. Priority = model suggestion adjusted by rules (phase 3)
+Safety, violence, legal, fraud and security reasons force `urgent`. VIP, very negative
+sentiment and repeat contact each raise one level. The reason text lists every adjustment.
+SLA deadlines come from `sla_policies` (tier × priority), measured from ticket creation.
+
+## D19. A missing API key fails fast and is recoverable (phase 3)
+Without `OPENAI_API_KEY` an inbound message is stored, marked `failed` with a clear error, and
+not retried in a loop. `make analyse` retries failed messages and classifies unclassified
+tickets once the key is set.

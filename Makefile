@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate migration seed test lint shell eval
+.PHONY: up down logs migrate migration seed analyse test lint shell eval
 
 up:            ## Build and start everything
 	docker compose up --build -d
@@ -17,6 +17,9 @@ migration:     ## Create a migration: make migration m="message"
 
 seed:          ## Load demo data (idempotent)
 	docker compose run --rm api python -m seed.run
+
+analyse:       ## Retry failed messages and classify unclassified tickets (uses the OpenAI key)
+	docker compose run --rm api python -m app.pipeline.backfill --sync
 
 test:          ## Run backend tests against the test database
 	docker compose run --rm api pytest -q

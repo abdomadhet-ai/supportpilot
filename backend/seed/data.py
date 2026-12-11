@@ -11,6 +11,8 @@ USERS = [
     {"email": "agent.tech@demo.test", "full_name": "Omar Tech", "role": "agent", "team": "tech"},
     {"email": "agent.logistics@demo.test", "full_name": "Laila Logistics", "role": "agent",
      "team": "logistics"},
+    {"email": "agent.security@demo.test", "full_name": "Hany Security", "role": "agent",
+     "team": "security"},
 ]
 
 CUSTOMERS = [
